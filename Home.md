@@ -421,4 +421,134 @@ sonarService.UseSonarReasoning();
 // Web search with citations
 var searchResult = await sonarService.GetCompletionWithSearchAsync(
     "Recent developments in quantum computing",
-    domainFilter: new[] {
+    domainFilter: new[] { "arxiv.org", "nature.com" },
+    recencyFilter: "month"
+);
+
+// Access citations
+foreach (var citation in searchResult.Citations)
+{
+    Console.WriteLine($"{citation.Title}: {citation.Url}");
+}
+```
+
+## Error Handling
+
+```csharp
+try
+{
+    await foreach (var chunk in aiService.StreamAsync(message))
+    {
+        Console.Write(chunk);
+    }
+}
+catch (MultimodalNotSupportedException ex)
+{
+    Console.WriteLine($"Service {ex.ServiceName} doesn't support {ex.RequestedFeature}");
+}
+catch (TokenLimitExceededException ex)
+{
+    Console.WriteLine($"Too many tokens: {ex.RequestedTokens} > {ex.MaxTokens}");
+}
+catch (RateLimitExceededException ex)
+{
+    Console.WriteLine($"Rate limit hit. Retry after: {ex.RetryAfter}");
+}
+catch (AIServiceException ex)
+{
+    Console.WriteLine($"API Error: {ex.Message}");
+    Console.WriteLine($"Details: {ex.ErrorDetails}");
+}
+```
+
+## Static Quick Methods
+
+For one-off queries without managing service instances:
+
+```csharp
+// Quick text query
+var answer = await AIService.QuickAskAsync(
+    apiKey, 
+    "What's the capital of France?",
+    AIModel.Gpt4oMini
+);
+
+// Quick image analysis
+var description = await AIService.QuickAskWithImageAsync(
+    apiKey,
+    "Describe this image",
+    "image.jpg",
+    AIModel.Gpt4o240806
+);
+```
+
+## Model Support Matrix
+
+| Service | Text | Vision | Audio | Image Gen | Web Search | Streaming |
+|---------|------|--------|-------|-----------|------------|-----------|
+| **OpenAI GPT-4o** | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
+| **OpenAI GPT-4o-mini** | ✅ | ❌ | ✅ | ✅ | ❌ | ✅ |
+| **OpenAI GPT-5** | ✅ | ✅ | ✅ | ✅ | ❌ | ⚠️ Limited* |
+| **Claude 3/4** | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
+| **Gemini 2.5** | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
+| **Gemini 1.5** | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
+| **DeepSeek** | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| **Sonar** | ✅ | ❌ | ❌ | ❌ | ✅ | ✅ |
+
+*GPT-5 streaming support is not yet implemented in this library (text completion only)
+
+## Available Models
+
+### OpenAI Models
+- **GPT-5 Series**: `Gpt5`, `Gpt5Mini`, `Gpt5Nano`, `Gpt5ChatLatest`
+- **GPT-4.1 Series**: `Gpt4_1`, `Gpt4_1Mini`, `Gpt4_1Nano`
+- **GPT-4o Series**: `Gpt4oLatest`, `Gpt4o`, `Gpt4o241120`, `Gpt4o240806`, `Gpt4oMini`
+- **Legacy**: `Gpt4Vision` (deprecated)
+
+### Anthropic Claude Models
+- **Claude 4 Series**: `ClaudeOpus4_1_250805`, `ClaudeOpus4_250514`, `ClaudeSonnet4_250514`
+- **Claude 3.7**: `Claude3_7SonnetLatest`
+- **Claude 3.5**: `Claude3_5Sonnet241022`, `Claude3_5Haiku241022`
+- **Claude 3**: `Claude3Opus240229`, `Claude3Haiku240307`
+
+### Google Gemini Models
+- **Gemini 2.5 Series** (Latest): `Gemini2_5Pro`, `Gemini2_5Flash`, `Gemini2_5FlashLite`
+- **Gemini 2.0**: `Gemini2_0Flash`
+- **Gemini 1.5**: `Gemini1_5Pro`, `Gemini1_5Flash`
+- **Legacy**: `GeminiPro`, `GeminiProVision`
+
+### DeepSeek Models
+- `DeepSeekChat`, `DeepSeekReasoner`
+
+### Perplexity Models
+- `PerplexitySonar`, `PerplexitySonarPro`, `PerplexitySonarReasoning`
+
+## Best Practices
+
+1. **Model Selection**: 
+   - Use latest model versions for best performance and features
+   - Use `gpt-4o` models for vision tasks
+   - Use `gpt-4o-mini` for cost-effective text-only tasks
+
+2. **Streaming Best Practices**:
+   - Use `StreamAsync()` for better performance with long responses
+   - Always handle cancellation tokens for user-initiated stops
+   - Consider using `StreamOnceAsync()` for queries that don't need history
+
+3. **Image Handling**:
+   - Keep images under 4MB
+   - Supported formats: JPEG, PNG, GIF, WebP
+   - Use `WithHighDetail()` for detailed analysis (costs more tokens)
+   - For URLs, ensure they are publicly accessible
+
+4. **Performance**:
+   - Reuse HttpClient instances
+   - Monitor token usage to manage costs
+   - Use streaming for long responses
+   - Enable stateless mode for independent queries
+
+5. **Error Handling**:
+   - Always wrap API calls in try-catch blocks
+   - Check model capabilities before sending multimodal content
+   - Handle rate limits gracefully with exponential backoff
+   - Log errors for debugging
