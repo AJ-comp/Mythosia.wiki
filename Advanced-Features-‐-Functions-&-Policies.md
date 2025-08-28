@@ -1,29 +1,14 @@
-# Advanced Usage Guide
+# Advanced Features (v3.0.0)
 
-This guide covers advanced features introduced in Mythosia.AI v3.0.0, including Function Calling, Policy System, and Enhanced Streaming capabilities.
-
-## Table of Contents
-- [[Function Calling](https://claude.ai/chat/c6181eed-09cb-4672-afb4-6ae9db3da441#function-calling)](#function-calling)
-  - [[Basic Function Registration](https://claude.ai/chat/c6181eed-09cb-4672-afb4-6ae9db3da441#basic-function-registration)](#basic-function-registration)
-  - [[Attribute-Based Functions](https://claude.ai/chat/c6181eed-09cb-4672-afb4-6ae9db3da441#attribute-based-functions)](#attribute-based-functions)
-  - [[Function Builder Pattern](https://claude.ai/chat/c6181eed-09cb-4672-afb4-6ae9db3da441#function-builder-pattern)](#function-builder-pattern)
-  - [[Async Functions](https://claude.ai/chat/c6181eed-09cb-4672-afb4-6ae9db3da441#async-functions)](#async-functions)
-  - [[Function Execution Flow](https://claude.ai/chat/c6181eed-09cb-4672-afb4-6ae9db3da441#function-execution-flow)](#function-execution-flow)
-- [[Policy System](https://claude.ai/chat/c6181eed-09cb-4672-afb4-6ae9db3da441#policy-system)](#policy-system)
-  - [[Pre-defined Policies](https://claude.ai/chat/c6181eed-09cb-4672-afb4-6ae9db3da441#pre-defined-policies)](#pre-defined-policies)
-  - [[Custom Policies](https://claude.ai/chat/c6181eed-09cb-4672-afb4-6ae9db3da441#custom-policies)](#custom-policies)
-  - [[Per-Request Overrides](https://claude.ai/chat/c6181eed-09cb-4672-afb4-6ae9db3da441#per-request-overrides)](#per-request-overrides)
-- [[Enhanced Streaming](https://claude.ai/chat/c6181eed-09cb-4672-afb4-6ae9db3da441#enhanced-streaming)](#enhanced-streaming)
-  - [[StreamingContent Structure](https://claude.ai/chat/c6181eed-09cb-4672-afb4-6ae9db3da441#streamingcontent-structure)](#streamingcontent-structure)
-  - [[Stream Options](https://claude.ai/chat/c6181eed-09cb-4672-afb4-6ae9db3da441#stream-options)](#stream-options)
-  - [[Function Streaming](https://claude.ai/chat/c6181eed-09cb-4672-afb4-6ae9db3da441#function-streaming)](#function-streaming)
-- [[Advanced Patterns](https://claude.ai/chat/c6181eed-09cb-4672-afb4-6ae9db3da441#advanced-patterns)](#advanced-patterns)
-- [[Performance Optimization](https://claude.ai/chat/c6181eed-09cb-4672-afb4-6ae9db3da441#performance-optimization)](#performance-optimization)
-- [[Debugging and Monitoring](https://claude.ai/chat/c6181eed-09cb-4672-afb4-6ae9db3da441#debugging-and-monitoring)](#debugging-and-monitoring)
+This page covers the advanced features introduced in Mythosia.AI v3.0.0, including Function Calling, Enhanced Streaming, and Policy System.
 
 ## Function Calling
 
-Function Calling allows AI models to execute custom code during conversations, enabling dynamic interactions with external systems, calculations, and data retrieval.
+Function Calling allows AI models to execute custom functions during conversations, enabling dynamic interactions with external systems, APIs, and computations.
+
+### Overview
+
+When you register functions with the AI service, the model can automatically decide when and how to call them based on the conversation context. The function results are then used to generate more accurate and contextual responses.
 
 ### Basic Function Registration
 
@@ -40,153 +25,45 @@ var service = new ChatGptService(apiKey, httpClient)
 
 // Single parameter function
 service.WithFunction(
-    "calculate_square",
-    "Calculates the square of a number",
-    ("number", "The number to square", required: true),
-    (double n) => $"The square of {n} is {n * n}"
+    "get_weather",
+    "Gets weather for a location",
+    ("location", "City name", required: true),
+    (string location) => $"Weather in {location}: Sunny, 22°C"
 );
 
-// Two parameter function
+// Multiple parameters
 service.WithFunction(
-    "add_numbers",
-    "Adds two numbers together",
-    ("a", "First number", true),
-    ("b", "Second number", true),
-    (double a, double b) => $"{a} + {b} = {a + b}"
+    "calculate",
+    "Performs calculation",
+    ("x", "First number", true),
+    ("y", "Second number", true),
+    ("operation", "Operation type", false),
+    (double x, double y, string operation = "add") => 
+    {
+        return operation switch
+        {
+            "add" => (x + y).ToString(),
+            "subtract" => (x - y).ToString(),
+            "multiply" => (x * y).ToString(),
+            "divide" => (x / y).ToString(),
+            _ => "Invalid operation"
+        };
+    }
 );
-
-// Three parameter function
-service.WithFunction(
-    "create_meeting",
-    "Creates a calendar meeting",
-    ("title", "Meeting title", true),
-    ("date", "Meeting date", true),
-    ("duration", "Duration in minutes", false),
-    (string title, string date, int duration = 60) => 
-        $"Meeting '{title}' scheduled for {date} ({duration} minutes)"
-);
 ```
 
-#### How It Works
-
-```csharp
-// When you ask a question that requires a function:
-var response = await service.GetCompletionAsync(
-    "What's the square of 15 and what time is it?"
-);
-
-// The AI will:
-// 1. Recognize it needs to call functions
-// 2. Call calculate_square(15)
-// 3. Call get_current_time()
-// 4. Formulate a natural response using the results
-// Output: "The square of 15 is 225, and the current time is 2024-01-15 14:30:45."
-```
-
-### Attribute-Based Functions
-
-For cleaner code organization, use attributes to mark methods as AI functions:
-
-```csharp
-public class WeatherService
-{
-    private readonly HttpClient _httpClient;
-    
-    public WeatherService(HttpClient httpClient)
-    {
-        _httpClient = httpClient;
-    }
-    
-    [AiFunction("get_weather", "Gets the current weather for a city")]
-    public async Task<string> GetWeather(
-        [AiParameter("City name", required: true)] string city,
-        [AiParameter("Country code", required: false)] string country = "US")
-    {
-        // Call weather API
-        var response = await _httpClient.GetStringAsync(
-            $"https://api.weather.com/v1/current?city={city}&country={country}"
-        );
-        return response;
-    }
-    
-    [AiFunction("get_forecast", "Gets weather forecast")]
-    public string GetForecast(
-        [AiParameter("City name")] string city,
-        [AiParameter("Number of days")] int days = 3)
-    {
-        // Implementation
-        return $"Forecast for {city}: Sunny for the next {days} days";
-    }
-}
-
-// Register all functions from the class
-var weatherService = new WeatherService(httpClient);
-var aiService = new ChatGptService(apiKey, httpClient)
-    .WithFunctions(weatherService);
-
-// For static methods
-public static class MathUtils
-{
-    [AiFunction("factorial", "Calculates factorial of a number")]
-    public static string Factorial([AiParameter("Number")] int n)
-    {
-        long result = 1;
-        for (int i = 2; i <= n; i++)
-            result *= i;
-        return $"{n}! = {result}";
-    }
-}
-
-// Register static functions
-aiService.WithStaticFunctions<MathUtils>();
-```
-
-### Function Builder Pattern
-
-For complex functions with detailed configurations:
-
-```csharp
-var function = FunctionBuilder.Create("database_query")
-    .WithDescription("Executes a database query")
-    .AddParameter("query", "string", "SQL query to execute", required: true)
-    .AddParameter("database", "string", "Database name", required: true)
-    .AddParameter("timeout", "integer", "Query timeout in seconds", required: false, defaultValue: 30)
-    .AddEnumParameter("format", "Result format", 
-        values: new List<string> { "json", "csv", "xml" },
-        required: false,
-        defaultValue: "json")
-    .WithHandler(async (args) =>
-    {
-        var query = args["query"].ToString();
-        var database = args["database"].ToString();
-        var timeout = Convert.ToInt32(args.GetValueOrDefault("timeout", 30));
-        var format = args.GetValueOrDefault("format", "json").ToString();
-        
-        // Execute query
-        var result = await ExecuteQueryAsync(query, database, timeout);
-        
-        // Format result
-        return FormatResult(result, format);
-    })
-    .Build();
-
-service.WithFunction(function);
-```
-
-### Async Functions
-
-Support for asynchronous operations:
+#### Async Functions
 
 ```csharp
 // Async function with single parameter
 service.WithFunctionAsync(
-    "fetch_url",
-    "Fetches content from a URL",
-    ("url", "URL to fetch", true),
-    async (string url) =>
+    "fetch_data",
+    "Fetches data from API",
+    ("endpoint", "API endpoint URL", true),
+    async (string endpoint) => 
     {
-        using var client = new HttpClient();
-        return await client.GetStringAsync(url);
+        var response = await httpClient.GetAsync(endpoint);
+        return await response.Content.ReadAsStringAsync();
     }
 );
 
@@ -199,206 +76,274 @@ service.WithFunctionAsync(
     ("body", "Email body", true),
     async (string to, string subject, string body) =>
     {
-        await EmailService.SendAsync(to, subject, body);
+        await emailService.SendAsync(to, subject, body);
         return $"Email sent to {to}";
     }
 );
-
-// Async function with timeout
-service.WithFunctionAsync(
-    "long_operation",
-    "Performs a long-running operation",
-    ("data", "Input data", true),
-    async (string data) =>
-    {
-        var cts = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        try
-        {
-            var result = await LongRunningTaskAsync(data, cts.Token);
-            return $"Operation completed: {result}";
-        }
-        catch (OperationCanceledException)
-        {
-            return "Operation timed out after 30 seconds";
-        }
-    }
-);
 ```
 
-### Function Execution Flow
+### Attribute-Based Registration
 
-Understanding how functions are called and processed:
+#### Defining Functions with Attributes
 
 ```csharp
-// Enable logging to see execution flow
-service.DefaultPolicy = new FunctionCallingPolicy
+public class WeatherService
 {
-    EnableLogging = true
-};
+    private readonly HttpClient _httpClient;
+    
+    public WeatherService(HttpClient httpClient)
+    {
+        _httpClient = httpClient;
+    }
+    
+    [AiFunction("get_current_weather", "Gets current weather data for a location")]
+    public async Task<string> GetCurrentWeather(
+        [AiParameter("The city name", required: true)] string city,
+        [AiParameter("Country code (ISO)", required: false)] string country = "US",
+        [AiParameter("Temperature unit (celsius/fahrenheit)", required: false)] string unit = "celsius")
+    {
+        var url = $"https://api.weather.com/v1/weather?city={city}&country={country}";
+        var response = await _httpClient.GetAsync(url);
+        var data = await response.Content.ReadAsStringAsync();
+        
+        // Parse and format weather data
+        var weather = JsonSerializer.Deserialize<WeatherData>(data);
+        var temp = unit == "fahrenheit" ? weather.TempF : weather.TempC;
+        
+        return JsonSerializer.Serialize(new
+        {
+            city = city,
+            country = country,
+            temperature = temp,
+            unit = unit,
+            condition = weather.Condition,
+            humidity = weather.Humidity,
+            wind_speed = weather.WindSpeed
+        });
+    }
+    
+    [AiFunction("get_forecast", "Gets weather forecast for multiple days")]
+    public string GetForecast(
+        [AiParameter("City name")] string city,
+        [AiParameter("Number of days (1-7)")] int days = 3)
+    {
+        // Simulated forecast
+        var forecast = new List<object>();
+        for (int i = 0; i < days; i++)
+        {
+            forecast.Add(new
+            {
+                day = DateTime.Now.AddDays(i).DayOfWeek.ToString(),
+                high = 20 + i,
+                low = 15 + i,
+                condition = i % 2 == 0 ? "Sunny" : "Cloudy"
+            });
+        }
+        
+        return JsonSerializer.Serialize(forecast);
+    }
+}
 
-// Example conversation
-var response = await service.GetCompletionAsync(
-    "Get the weather in Tokyo, calculate 15% tip on $85, and send an email to john@example.com"
-);
+// Register all functions from the class
+var weatherService = new WeatherService(httpClient);
+var service = new ChatGptService(apiKey, httpClient)
+    .WithFunctions(weatherService);
 
-// Execution flow:
-// [Round 1/20]
-//   AI recognizes multiple function calls needed
-//   Executing function: get_weather
-//   Arguments: { "city": "Tokyo" }
-//   Result: "Tokyo: 18°C, Partly cloudy"
-// 
-// [Round 2/20]
-//   Executing function: calculate_tip
-//   Arguments: { "amount": 85, "percentage": 15 }
-//   Result: "Tip: $12.75, Total: $97.75"
-//
-// [Round 3/20]
-//   Executing function: send_email
-//   Arguments: { "to": "john@example.com", "subject": "Weather Update", "body": "..." }
-//   Result: "Email sent"
-//
-// [Round 4/20]
-//   AI formulates final response using all function results
+// You can also register static functions from a class
+public static class MathFunctions
+{
+    [AiFunction("calculate_fibonacci")]
+    public static string Fibonacci([AiParameter("The n-th number")] int n)
+    {
+        if (n <= 0) return "0";
+        if (n == 1) return "1";
+        
+        long a = 0, b = 1;
+        for (int i = 2; i <= n; i++)
+        {
+            long temp = a + b;
+            a = b;
+            b = temp;
+        }
+        return b.ToString();
+    }
+}
+
+service.WithStaticFunctions<MathFunctions>();
 ```
 
-## Policy System
+### Advanced Function Builder
 
-The Policy System controls how function calling behaves, including timeouts, retry logic, and execution limits.
-
-### Pre-defined Policies
+The FunctionBuilder provides fine-grained control over function definitions:
 
 ```csharp
-// Fast - for simple, quick operations
+var function = FunctionBuilder.Create("search_products")
+    .WithDescription("Searches for products in the catalog")
+    .AddParameter(
+        name: "query",
+        type: "string",
+        description: "Search query",
+        required: true)
+    .AddParameter(
+        name: "category",
+        type: "string",
+        description: "Product category",
+        required: false,
+        defaultValue: "all")
+    .AddParameter(
+        name: "min_price",
+        type: "number",
+        description: "Minimum price",
+        required: false,
+        defaultValue: 0)
+    .AddParameter(
+        name: "max_price",
+        type: "number",
+        description: "Maximum price",
+        required: false,
+        defaultValue: 999999)
+    .AddEnumParameter(
+        name: "sort_by",
+        description: "Sort results by",
+        values: new List<string> { "relevance", "price_low", "price_high", "rating" },
+        required: false,
+        defaultValue: "relevance")
+    .WithHandler(async (Dictionary<string, object> args) =>
+    {
+        var query = args["query"].ToString();
+        var category = args.GetValueOrDefault("category", "all").ToString();
+        var minPrice = Convert.ToDouble(args.GetValueOrDefault("min_price", 0));
+        var maxPrice = Convert.ToDouble(args.GetValueOrDefault("max_price", 999999));
+        var sortBy = args.GetValueOrDefault("sort_by", "relevance").ToString();
+        
+        // Search logic
+        var results = await SearchProducts(query, category, minPrice, maxPrice, sortBy);
+        return JsonSerializer.Serialize(results);
+    })
+    .Build();
+
+service.WithFunction(function);
+```
+
+### Function Calling Policies
+
+Policies control how functions are executed, including timeouts, retry logic, and concurrency limits.
+
+#### Pre-defined Policies
+
+```csharp
+// Fast execution for simple operations
 service.DefaultPolicy = FunctionCallingPolicy.Fast;
 // - MaxRounds: 10
 // - TimeoutSeconds: 30
 // - MaxConcurrency: 10
 
-// Default - balanced for most use cases
-service.DefaultPolicy = FunctionCallingPolicy.Default;
-// - MaxRounds: 20
-// - TimeoutSeconds: 100
-// - MaxConcurrency: 5
-
-// Complex - for operations requiring many steps
+// Complex operations with more time
 service.DefaultPolicy = FunctionCallingPolicy.Complex;
 // - MaxRounds: 50
 // - TimeoutSeconds: 300
 // - MaxConcurrency: 3
 
-// Vision - optimized for image analysis
+// Vision/image analysis operations
 service.DefaultPolicy = FunctionCallingPolicy.Vision;
 // - MaxRounds: 20
 // - TimeoutSeconds: 200
 // - MaxConcurrency: 3
 
-// Unlimited - use with caution
+// Unlimited (use with caution)
 service.DefaultPolicy = FunctionCallingPolicy.Unlimited;
 // - MaxRounds: 100
 // - TimeoutSeconds: null (no timeout)
 // - MaxConcurrency: 20
 ```
 
-### Custom Policies
+#### Custom Policies
 
 ```csharp
-// Create custom policy for specific needs
-var customPolicy = new FunctionCallingPolicy
+// Create custom policy
+service.DefaultPolicy = new FunctionCallingPolicy
 {
-    MaxRounds = 15,          // Maximum function call iterations
-    TimeoutSeconds = 60,     // Total execution timeout
-    MaxConcurrency = 8,      // Parallel function execution limit
-    EnableLogging = true     // Debug output
+    MaxRounds = 15,           // Maximum function calling rounds
+    TimeoutSeconds = 60,      // Total timeout for all operations
+    MaxConcurrency = 5,       // Max parallel function executions
+    EnableLogging = true      // Enable debug logging
 };
 
-service.DefaultPolicy = customPolicy;
-
 // Clone and modify existing policy
-var modifiedPolicy = FunctionCallingPolicy.Default.Clone();
-modifiedPolicy.TimeoutSeconds = 45;
-modifiedPolicy.EnableLogging = true;
+var customPolicy = FunctionCallingPolicy.Default.Clone();
+customPolicy.MaxRounds = 30;
+customPolicy.EnableLogging = true;
+service.DefaultPolicy = customPolicy;
 ```
 
-### Per-Request Overrides
-
-Override policies for specific requests without changing defaults:
+#### Per-Request Policy Override
 
 ```csharp
-// Method 1: Using WithPolicy
+// Override policy for specific request
 var response = await service
     .WithPolicy(FunctionCallingPolicy.Fast)
-    .GetCompletionAsync("Quick calculation");
+    .GetCompletionAsync("Process this quickly");
 
-// Method 2: Using specific overrides
+// Inline policy configuration
 var response = await service
-    .WithTimeout(45)
     .WithMaxRounds(5)
+    .WithTimeout(30)
     .GetCompletionAsync("Limited operation");
 
-// Method 3: Using MessageBuilder
+// Using message builder
 var response = await service
     .BeginMessage()
-    .AddText("Complex analysis")
-    .WithPolicy(FunctionCallingPolicy.Complex)
+    .AddText("Analyze this data")
+    .WithMaxRounds(10)
+    .WithTimeout(120)
+    .WithVisionPolicy()  // Use Vision-optimized policy
     .SendAsync();
+```
 
-// Method 4: Inline custom policy
+### Function Execution Control
+
+#### Temporarily Disable Functions
+
+```csharp
+// Disable all functions for a request
 var response = await service
-    .WithPolicy(new FunctionCallingPolicy 
-    { 
-        MaxRounds = 3,
-        TimeoutSeconds = 10,
-        EnableLogging = true 
-    })
-    .GetCompletionAsync("Restricted operation");
+    .WithoutFunctions()
+    .GetCompletionAsync("Don't use functions");
+
+// Alternative method
+var response = await service.AskWithoutFunctionsAsync(
+    "Process without functions"
+);
+
+// Disable functions on chat level
+service.ActivateChat.EnableFunctions = false;
+
+// Quick toggle
+service.FunctionsDisabled = true;  // Temporarily disable
+var response = await service.GetCompletionAsync("No functions");
+service.FunctionsDisabled = false; // Re-enable
 ```
 
-## Enhanced Streaming
-
-v3.0.0 introduces structured streaming with metadata support and function execution visibility.
-
-### StreamingContent Structure
+#### Force Specific Function
 
 ```csharp
-public class StreamingContent
-{
-    public string? Content { get; set; }           // Text content
-    public StreamingContentType Type { get; set; } // Content type
-    public Dictionary<string, object>? Metadata { get; set; } // Additional data
-}
+// Force the AI to use a specific function
+service.ActivateChat.FunctionCallMode = FunctionCallMode.Force;
+service.ActivateChat.ForceFunctionName = "get_weather";
 
-public enum StreamingContentType
-{
-    Text,           // Regular text chunk
-    FunctionCall,   // Function is being called
-    FunctionResult, // Function execution result
-    Status,         // Status update
-    Error,          // Error occurred
-    Completion      // Stream completed
-}
+var response = await service.GetCompletionAsync("Any query");
+// Will always try to call get_weather function
 ```
 
-### Stream Options
+### Function Calling in Streaming
 
-Control what information you receive during streaming:
+Function calling works seamlessly with streaming, providing real-time feedback:
 
 ```csharp
-// Pre-defined options
-var textOnly = StreamOptions.TextOnlyOptions;     // Fastest, minimal overhead
-var withFunctions = StreamOptions.WithFunctions;   // Include function calls
-var full = StreamOptions.FullOptions;             // All metadata
-var minimal = StreamOptions.Minimal;              // Bare minimum
+var options = StreamOptions.WithFunctions;
 
-// Custom options
-var customOptions = new StreamOptions()
-    .WithMetadata(true)        // Include metadata
-    .WithFunctionCalls(true)   // Show function execution
-    .WithTokenInfo(true)       // Include token counts
-    .AsTextOnly(false);        // Full content types
-
-// Using options
-await foreach (var content in service.StreamAsync(message, customOptions))
+await foreach (var content in service.StreamAsync(
+    "What's the weather in Seoul and Tokyo?", options))
 {
     switch (content.Type)
     {
@@ -407,469 +352,620 @@ await foreach (var content in service.StreamAsync(message, customOptions))
             break;
             
         case StreamingContentType.FunctionCall:
-            Console.WriteLine($"\n[Calling: {content.Metadata["function_name"]}]");
+            if (content.Metadata != null)
+            {
+                Console.WriteLine($"\n[Calling function: {content.Metadata["function_name"]}]");
+            }
             break;
             
         case StreamingContentType.FunctionResult:
-            Console.WriteLine($"[Result: {content.Metadata["status"]}]");
+            if (content.Metadata != null)
+            {
+                Console.WriteLine($"[Function completed: {content.Metadata["status"]}]");
+                if (content.Metadata.TryGetValue("result", out var result))
+                {
+                    Console.WriteLine($"[Result: {result}]");
+                }
+            }
             break;
             
         case StreamingContentType.Completion:
-            Console.WriteLine($"\n[Done. Total: {content.Metadata["total_length"]} chars]");
+            Console.WriteLine("\n[Stream completed]");
+            break;
+    }
+}
+```
+
+## Enhanced Streaming
+
+### StreamOptions Configuration
+
+StreamOptions allows fine control over what data is included in streaming responses:
+
+```csharp
+// Pre-defined options
+var textOnly = StreamOptions.TextOnlyOptions;     // Minimal overhead
+var withFunctions = StreamOptions.WithFunctions;   // Include function calls
+var full = StreamOptions.FullOptions;              // All metadata
+var minimal = StreamOptions.Minimal;               // Absolutely minimal
+
+// Custom options with fluent API
+var customOptions = new StreamOptions()
+    .WithMetadata(true)        // Include metadata
+    .WithFunctionCalls(true)   // Include function call info
+    .WithTokenInfo(true)       // Include token counts
+    .AsTextOnly(false);        // Include all types
+
+// Or create directly
+var options = new StreamOptions
+{
+    IncludeMetadata = true,
+    IncludeFunctionCalls = true,
+    IncludeTokenInfo = false,
+    TextOnly = false
+};
+```
+
+### StreamingContent Structure
+
+```csharp
+public class StreamingContent
+{
+    public string? Content { get; set; }              // Text content
+    public StreamingContentType Type { get; set; }    // Content type
+    public Dictionary<string, object>? Metadata { get; set; } // Additional data
+}
+
+public enum StreamingContentType
+{
+    Text,           // Regular text content
+    FunctionCall,   // Function is being called
+    FunctionResult, // Function execution result
+    Status,         // Status message (e.g., finish_reason)
+    Error,          // Error occurred
+    Completion      // Stream completed
+}
+```
+
+### Advanced Streaming Examples
+
+#### Processing Different Content Types
+
+```csharp
+var options = StreamOptions.FullOptions;
+var stats = new StreamingStats();
+
+await foreach (var content in service.StreamAsync(message, options))
+{
+    stats.TotalChunks++;
+    
+    switch (content.Type)
+    {
+        case StreamingContentType.Text:
+            stats.TextChunks++;
+            stats.TotalCharacters += content.Content?.Length ?? 0;
+            Console.Write(content.Content);
+            
+            if (content.Metadata != null)
+            {
+                if (content.Metadata.TryGetValue("model", out var model))
+                    stats.Model = model.ToString();
+            }
+            break;
+            
+        case StreamingContentType.FunctionCall:
+            stats.FunctionCalls++;
+            var funcName = content.Metadata?["function_name"]?.ToString();
+            Console.WriteLine($"\n[Calling: {funcName}]");
+            break;
+            
+        case StreamingContentType.FunctionResult:
+            var status = content.Metadata?["status"]?.ToString();
+            Console.WriteLine($"[Function {status}]");
+            break;
+            
+        case StreamingContentType.Status:
+            if (content.Metadata?.TryGetValue("finish_reason", out var reason) == true)
+            {
+                stats.FinishReason = reason.ToString();
+            }
             break;
             
         case StreamingContentType.Error:
-            Console.WriteLine($"[Error: {content.Metadata["error"]}]");
+            var error = content.Metadata?["error"]?.ToString();
+            Console.WriteLine($"[Error: {error}]");
+            stats.Errors++;
+            break;
+            
+        case StreamingContentType.Completion:
+            if (content.Metadata?.TryGetValue("total_length", out var length) == true)
+            {
+                stats.FinalLength = Convert.ToInt32(length);
+            }
+            Console.WriteLine($"\n[Completed - {stats}]");
             break;
     }
 }
 ```
 
-### Function Streaming
-
-Watch function execution in real-time during streaming:
+#### Metadata Extraction
 
 ```csharp
-var service = new ChatGptService(apiKey, httpClient)
-    .WithFunction("calculate", "Performs calculations",
-        ("expression", "Math expression", true),
-        (string expr) => $"Result: {Evaluate(expr)}")
-    .WithFunction("get_data", "Fetches data",
-        ("key", "Data key", true),
-        async (string key) => await FetchDataAsync(key));
-
-// Stream with function visibility
-var options = StreamOptions.WithFunctions;
-
-await foreach (var content in service.StreamAsync(
-    "Calculate 15*23 and get data for user_123", options))
+await foreach (var content in service.StreamAsync(message, StreamOptions.FullOptions))
 {
-    if (content.Type == StreamingContentType.Text)
+    if (content.Metadata != null)
     {
-        // Regular text from AI
-        Console.Write(content.Content);
-    }
-    else if (content.Type == StreamingContentType.FunctionCall)
-    {
-        // Function being called
-        var funcName = content.Metadata["function_name"];
-        Console.WriteLine($"\n🔧 Calling function: {funcName}");
-    }
-    else if (content.Type == StreamingContentType.FunctionResult)
-    {
-        // Function completed
-        var status = content.Metadata["status"];
-        var result = content.Metadata.GetValueOrDefault("result", "");
-        Console.WriteLine($"✅ Function completed: {status}");
-        if (result != null)
-            Console.WriteLine($"   Result: {result}");
+        // Common metadata fields
+        if (content.Metadata.TryGetValue("model", out var model))
+            Console.WriteLine($"Model: {model}");
+            
+        if (content.Metadata.TryGetValue("response_id", out var id))
+            Console.WriteLine($"Response ID: {id}");
+            
+        if (content.Metadata.TryGetValue("created", out var created))
+            Console.WriteLine($"Created: {created}");
+            
+        if (content.Metadata.TryGetValue("choice_index", out var index))
+            Console.WriteLine($"Choice: {index}");
+            
+        if (content.Metadata.TryGetValue("finish_reason", out var reason))
+            Console.WriteLine($"Finish: {reason}");
     }
 }
 ```
 
-## Advanced Patterns
-
-### Multi-Step Data Processing Pipeline
+#### Performance Comparison
 
 ```csharp
-public class DataProcessor
+// Benchmark different streaming modes
+var prompt = "Generate a long story";
+
+// Text-only (fastest)
+var sw1 = Stopwatch.StartNew();
+await foreach (var chunk in service.StreamAsync(prompt))
+{
+    // Just text strings
+    ProcessText(chunk);
+}
+sw1.Stop();
+Console.WriteLine($"Text-only: {sw1.ElapsedMilliseconds}ms");
+
+// With metadata (moderate overhead)
+var sw2 = Stopwatch.StartNew();
+await foreach (var content in service.StreamAsync(prompt, StreamOptions.FullOptions))
+{
+    ProcessContent(content);
+}
+sw2.Stop();
+Console.WriteLine($"With metadata: {sw2.ElapsedMilliseconds}ms");
+```
+
+## Complete Examples
+
+### Multi-Tool Assistant
+
+```csharp
+public class MultiToolAssistant
 {
     private readonly ChatGptService _service;
+    private readonly HttpClient _httpClient;
+    private readonly IEmailService _emailService;
+    private readonly ICalendarService _calendarService;
     
-    public DataProcessor(string apiKey)
+    public MultiToolAssistant(string apiKey, IEmailService emailService, ICalendarService calendarService)
     {
-        _service = new ChatGptService(apiKey, new HttpClient())
-            .WithFunction("load_data", "Loads data from source",
-                ("source", "Data source", true),
-                LoadData)
-            .WithFunction("transform_data", "Transforms data",
-                ("data", "Input data", true),
-                ("format", "Output format", true),
-                TransformData)
-            .WithFunction("validate_data", "Validates data",
-                ("data", "Data to validate", true),
-                ValidateData)
-            .WithFunction("save_data", "Saves processed data",
-                ("data", "Data to save", true),
-                ("destination", "Save location", true),
-                SaveData);
+        _httpClient = new HttpClient();
+        _service = new ChatGptService(apiKey, _httpClient)
+            .WithSystemMessage("You are a helpful personal assistant with access to email, calendar, weather, and calculation tools.");
         
-        // Use complex policy for multi-step operations
+        _emailService = emailService;
+        _calendarService = calendarService;
+        
+        // Register all functions
+        RegisterFunctions();
+        
+        // Configure policy for assistant tasks
+        _service.DefaultPolicy = new FunctionCallingPolicy
+        {
+            MaxRounds = 20,
+            TimeoutSeconds = 60,
+            EnableLogging = true
+        };
+    }
+    
+    private void RegisterFunctions()
+    {
+        // Email functions
+        _service.WithFunctionAsync(
+            "send_email",
+            "Sends an email",
+            ("to", "Recipient email", true),
+            ("subject", "Email subject", true),
+            ("body", "Email content", true),
+            async (string to, string subject, string body) =>
+            {
+                await _emailService.SendAsync(to, subject, body);
+                return $"Email sent to {to} with subject '{subject}'";
+            }
+        );
+        
+        _service.WithFunctionAsync(
+            "check_emails",
+            "Checks for new emails",
+            ("folder", "Email folder", false),
+            ("unread_only", "Only show unread", false),
+            async (string folder = "inbox", bool unreadOnly = true) =>
+            {
+                var emails = await _emailService.GetEmailsAsync(folder, unreadOnly);
+                return JsonSerializer.Serialize(emails);
+            }
+        );
+        
+        // Calendar functions
+        _service.WithFunctionAsync(
+            "create_event",
+            "Creates a calendar event",
+            ("title", "Event title", true),
+            ("date", "Event date (yyyy-mm-dd)", true),
+            ("time", "Event time (HH:mm)", true),
+            ("duration", "Duration in minutes", false),
+            async (string title, string date, string time, int duration = 60) =>
+            {
+                var eventTime = DateTime.Parse($"{date} {time}");
+                var eventId = await _calendarService.CreateEventAsync(title, eventTime, duration);
+                return $"Event '{title}' created for {date} at {time} (ID: {eventId})";
+            }
+        );
+        
+        _service.WithFunctionAsync(
+            "get_events",
+            "Gets calendar events",
+            ("date", "Date to check (yyyy-mm-dd)", false),
+            ("days_ahead", "Number of days to look ahead", false),
+            async (string date = null, int daysAhead = 7) =>
+            {
+                var startDate = string.IsNullOrEmpty(date) ? DateTime.Today : DateTime.Parse(date);
+                var events = await _calendarService.GetEventsAsync(startDate, daysAhead);
+                return JsonSerializer.Serialize(events);
+            }
+        );
+        
+        // Weather function
+        _service.WithFunctionAsync(
+            "get_weather",
+            "Gets weather information",
+            ("location", "City name", true),
+            ("days", "Forecast days", false),
+            async (string location, int days = 1) =>
+            {
+                var url = $"https://api.weather.com/v1/forecast?location={location}&days={days}";
+                var response = await _httpClient.GetStringAsync(url);
+                return response;
+            }
+        );
+        
+        // Calculator function
+        _service.WithFunction(
+            "calculate",
+            "Performs mathematical calculations",
+            ("expression", "Math expression to evaluate", true),
+            (string expression) =>
+            {
+                try
+                {
+                    // Use a math expression evaluator library
+                    var result = EvaluateExpression(expression);
+                    return $"Result: {result}";
+                }
+                catch (Exception ex)
+                {
+                    return $"Error: {ex.Message}";
+                }
+            }
+        );
+    }
+    
+    public async Task<string> ProcessRequestAsync(string request)
+    {
+        return await _service.GetCompletionAsync(request);
+    }
+    
+    public async Task StreamResponseAsync(string request, Action<string> onChunk)
+    {
+        var options = new StreamOptions()
+            .WithMetadata(true)
+            .WithFunctionCalls(true);
+        
+        await foreach (var content in _service.StreamAsync(request, options))
+        {
+            if (content.Type == StreamingContentType.Text && content.Content != null)
+            {
+                onChunk(content.Content);
+            }
+            else if (content.Type == StreamingContentType.FunctionCall)
+            {
+                onChunk($"\n[Calling {content.Metadata?["function_name"]}...]\n");
+            }
+        }
+    }
+}
+
+// Usage
+var assistant = new MultiToolAssistant(apiKey, emailService, calendarService);
+
+// Complex multi-function request
+var response = await assistant.ProcessRequestAsync(
+    "Check my calendar for tomorrow, and if I have any meetings before noon, " +
+    "send an email to john@example.com letting him know I'll be busy. " +
+    "Also, what's the weather forecast for tomorrow?"
+);
+
+// The assistant will:
+// 1. Call get_events() to check calendar
+// 2. Call get_weather() for forecast
+// 3. Conditionally call send_email() based on calendar results
+// 4. Provide a natural language summary of all actions taken
+```
+
+### Database Query Assistant
+
+```csharp
+public class DatabaseAssistant
+{
+    private readonly AIService _service;
+    private readonly string _connectionString;
+    
+    public DatabaseAssistant(AIService service, string connectionString)
+    {
+        _service = service;
+        _connectionString = connectionString;
+        
+        // Register database functions with attribute-based approach
+        _service.WithFunctions(this);
+        
+        // Use complex policy for potentially long queries
         _service.DefaultPolicy = FunctionCallingPolicy.Complex;
     }
     
-    public async Task<string> ProcessAsync(string instruction)
+    [AiFunction("query_database", "Executes a SELECT query on the database")]
+    public async Task<string> QueryDatabase(
+        [AiParameter("SQL SELECT query", required: true)] string query,
+        [AiParameter("Maximum rows to return", required: false)] int maxRows = 100)
     {
-        // The AI will orchestrate the entire pipeline
-        return await _service.GetCompletionAsync(instruction);
+        // Validate query (ensure it's SELECT only)
+        if (!query.TrimStart().StartsWith("SELECT", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Error: Only SELECT queries are allowed";
+        }
+        
+        using var connection = new SqlConnection(_connectionString);
+        await connection.OpenAsync();
+        
+        using var command = new SqlCommand(query, connection);
+        using var reader = await command.ExecuteReaderAsync();
+        
+        var results = new List<Dictionary<string, object>>();
+        int rowCount = 0;
+        
+        while (await reader.ReadAsync() && rowCount < maxRows)
+        {
+            var row = new Dictionary<string, object>();
+            for (int i = 0; i < reader.FieldCount; i++)
+            {
+                row[reader.GetName(i)] = reader.GetValue(i);
+            }
+            results.Add(row);
+            rowCount++;
+        }
+        
+        return JsonSerializer.Serialize(new
+        {
+            query = query,
+            row_count = rowCount,
+            truncated = rowCount >= maxRows,
+            data = results
+        });
     }
     
-    // Example usage:
-    // "Load data from database, transform to JSON, validate, and save to file"
-    // AI will call: load_data -> transform_data -> validate_data -> save_data
+    [AiFunction("get_table_schema", "Gets the schema of a database table")]
+    public async Task<string> GetTableSchema(
+        [AiParameter("Table name", required: true)] string tableName)
+    {
+        var query = @"
+            SELECT 
+                COLUMN_NAME, 
+                DATA_TYPE, 
+                IS_NULLABLE,
+                CHARACTER_MAXIMUM_LENGTH,
+                COLUMN_DEFAULT
+            FROM INFORMATION_SCHEMA.COLUMNS
+            WHERE TABLE_NAME = @tableName
+            ORDER BY ORDINAL_POSITION";
+        
+        using var connection = new SqlConnection(_connectionString);
+        await connection.OpenAsync();
+        
+        using var command = new SqlCommand(query, connection);
+        command.Parameters.AddWithValue("@tableName", tableName);
+        
+        using var reader = await command.ExecuteReaderAsync();
+        var columns = new List<object>();
+        
+        while (await reader.ReadAsync())
+        {
+            columns.Add(new
+            {
+                name = reader["COLUMN_NAME"],
+                type = reader["DATA_TYPE"],
+                nullable = reader["IS_NULLABLE"],
+                max_length = reader["CHARACTER_MAXIMUM_LENGTH"],
+                default_value = reader["COLUMN_DEFAULT"]
+            });
+        }
+        
+        return JsonSerializer.Serialize(new
+        {
+            table = tableName,
+            columns = columns
+        });
+    }
+    
+    [AiFunction("list_tables", "Lists all tables in the database")]
+    public async Task<string> ListTables()
+    {
+        var query = "SELECT TABLE_NAME FROM INFORMATION_SCHEMA.TABLES WHERE TABLE_TYPE = 'BASE TABLE'";
+        
+        using var connection = new SqlConnection(_connectionString);
+        await connection.OpenAsync();
+        
+        using var command = new SqlCommand(query, connection);
+        using var reader = await command.ExecuteReaderAsync();
+        
+        var tables = new List<string>();
+        while (await reader.ReadAsync())
+        {
+            tables.Add(reader.GetString(0));
+        }
+        
+        return JsonSerializer.Serialize(tables);
+    }
+}
+
+// Usage
+var dbAssistant = new DatabaseAssistant(aiService, connectionString);
+
+// Natural language to SQL
+var response = await aiService.GetCompletionAsync(
+    "Show me all customers from New York who made purchases over $1000 last month"
+);
+// AI will:
+// 1. Call list_tables() to understand database structure
+// 2. Call get_table_schema() for relevant tables
+// 3. Construct and execute appropriate SQL query
+// 4. Format and present results in natural language
+
+// Interactive analysis
+await foreach (var chunk in aiService.StreamAsync(
+    "Analyze sales trends by region and provide insights",
+    StreamOptions.WithFunctions))
+{
+    // Stream results as AI queries and analyzes data
+    Console.Write(chunk.Content ?? "");
 }
 ```
 
-### Conditional Function Execution
+## Best Practices
 
+### Function Design
+
+1. **Clear Naming**: Use descriptive function names that clearly indicate what the function does
+2. **Comprehensive Descriptions**: Provide detailed descriptions for both functions and parameters
+3. **Error Handling**: Always return meaningful error messages that the AI can understand
+4. **JSON Responses**: Return structured JSON for complex data to help AI parse results
+5. **Idempotency**: Design functions to be safe to retry if needed
+
+### Performance Optimization
+
+1. **Policy Selection**:
+   - Use `Fast` policy for simple, quick operations
+   - Use `Complex` policy for database queries or API calls
+   - Use `Vision` policy when processing images
+   - Create custom policies for specific use cases
+
+2. **Streaming Optimization**:
+   - Use `TextOnlyOptions` when metadata isn't needed
+   - Use `WithFunctions` for real-time function feedback
+   - Use `FullOptions` only when debugging or analyzing
+
+3. **Function Optimization**:
+   - Keep functions focused on single responsibilities
+   - Use async functions for I/O operations
+   - Implement caching where appropriate
+   - Consider rate limiting for external API calls
+
+### Security Considerations
+
+1. **Input Validation**: Always validate function inputs before processing
+2. **SQL Injection**: Use parameterized queries for database operations
+3. **API Keys**: Never expose sensitive credentials in function responses
+4. **Rate Limiting**: Implement rate limiting for resource-intensive operations
+5. **Permissions**: Validate user permissions before executing sensitive functions
+
+### Debugging
+
+1. **Enable Logging**:
 ```csharp
-var service = new ChatGptService(apiKey, httpClient)
-    .WithFunction("check_permission", "Checks user permission",
-        ("user", "Username", true),
-        ("action", "Action to perform", true),
-        (string user, string action) => 
-        {
-            var hasPermission = CheckUserPermission(user, action);
-            return hasPermission ? "granted" : "denied";
-        })
-    .WithFunction("perform_action", "Performs the action",
-        ("action", "Action to perform", true),
-        (string action) =>
-        {
-            // This will only be called if permission was granted
-            PerformAction(action);
-            return $"Action '{action}' completed";
-        });
+service.DefaultPolicy.EnableLogging = true;
+```
 
-// The AI understands conditional logic
-var response = await service.GetCompletionAsync(
-    "Check if user 'john' can 'delete_file', and if yes, perform the action"
+2. **Monitor Execution**:
+```csharp
+await foreach (var content in service.StreamAsync(message, StreamOptions.FullOptions))
+{
+    LogStreamingContent(content);
+}
+```
+
+3. **Track Function Calls**:
+```csharp
+service.WithFunction(
+    "debug_function",
+    "Test function",
+    ("input", "Test input", true),
+    (string input) => {
+        Console.WriteLine($"[Function Called] Input: {input}");
+        return "Success";
+    }
 );
 ```
 
-### Error Recovery with Functions
+## Troubleshooting
+
+### Common Issues
+
+**Functions not being called:**
+- Verify function descriptions are clear and specific
+- Check that `EnableFunctions` is true
+- Ensure the model supports function calling
+- Try more explicit prompts
+
+**Function timeout:**
+- Increase `TimeoutSeconds` in policy
+- Use async functions for long operations
+- Consider breaking complex functions into smaller ones
+
+**Incorrect function selection:**
+- Improve function names and descriptions
+- Use more specific parameter descriptions
+- Consider combining similar functions
+
+**Streaming issues:**
+- Check StreamOptions configuration
+- Verify network stability for long streams
+- Monitor memory usage with large responses
+
+### Error Handling
 
 ```csharp
-var service = new ChatGptService(apiKey, httpClient)
-    .WithFunction("risky_operation", "Performs risky operation",
-        ("input", "Input data", true),
-        (string input) =>
-        {
-            try
-            {
-                var result = PerformRiskyOperation(input);
-                return $"Success: {result}";
-            }
-            catch (Exception ex)
-            {
-                return $"Error: {ex.Message}. Please try alternative approach.";
-            }
-        })
-    .WithFunction("safe_alternative", "Safe alternative operation",
-        ("input", "Input data", true),
-        (string input) => PerformSafeOperation(input));
-
-// AI will automatically use safe_alternative if risky_operation fails
-var response = await service.GetCompletionAsync("Process this data safely");
-```
-
-### Dynamic Function Registration
-
-```csharp
-public class DynamicFunctionService
+try
 {
-    private readonly ChatGptService _service;
-    private readonly Dictionary<string, Delegate> _dynamicFunctions;
-    
-    public void RegisterFunction(string name, string description, Delegate handler)
+    await foreach (var content in service.StreamAsync(message, options))
     {
-        _dynamicFunctions[name] = handler;
-        
-        var function = FunctionBuilder.Create(name)
-            .WithDescription(description)
-            .WithHandler(async (args) =>
-            {
-                var result = _dynamicFunctions[name].DynamicInvoke(
-                    args.Values.ToArray()
-                );
-                
-                if (result is Task<string> taskResult)
-                    return await taskResult;
-                    
-                return result?.ToString() ?? "Done";
-            })
-            .Build();
-            
-        _service.WithFunction(function);
-    }
-}
-```
-
-## Performance Optimization
-
-### Function Caching
-
-```csharp
-public class CachedWeatherService
-{
-    private readonly MemoryCache _cache = new MemoryCache(new MemoryCacheOptions());
-    
-    [AiFunction("get_weather_cached", "Gets weather with caching")]
-    public async Task<string> GetWeatherCached(
-        [AiParameter("City name")] string city)
-    {
-        var cacheKey = $"weather_{city}";
-        
-        if (_cache.TryGetValue<string>(cacheKey, out var cached))
-            return cached;
-        
-        var weather = await FetchWeatherAsync(city);
-        _cache.Set(cacheKey, weather, TimeSpan.FromMinutes(15));
-        
-        return weather;
-    }
-}
-```
-
-### Batch Processing
-
-```csharp
-var service = new ChatGptService(apiKey, httpClient)
-    .WithFunction("batch_process", "Processes multiple items",
-        ("items", "Items to process", true),
-        async (string itemsJson) =>
+        if (content.Type == StreamingContentType.Error)
         {
-            var items = JsonSerializer.Deserialize<List<string>>(itemsJson);
-            var results = await Task.WhenAll(
-                items.Select(item => ProcessItemAsync(item))
-            );
-            return JsonSerializer.Serialize(results);
-        });
-
-// Set higher concurrency for batch operations
-service.DefaultPolicy = new FunctionCallingPolicy
-{
-    MaxConcurrency = 10,
-    TimeoutSeconds = 120
-};
-```
-
-### Streaming with Buffering
-
-```csharp
-// Buffer streamed content for processing
-var buffer = new List<string>();
-var bufferSize = 10;
-
-await foreach (var content in service.StreamAsync(message))
-{
-    if (content.Type == StreamingContentType.Text)
-    {
-        buffer.Add(content.Content);
-        
-        if (buffer.Count >= bufferSize)
-        {
-            await ProcessBufferAsync(buffer);
-            buffer.Clear();
+            var error = content.Metadata?["error"];
+            LogError($"Stream error: {error}");
+            break;
         }
+        ProcessContent(content);
     }
 }
-
-// Process remaining
-if (buffer.Count > 0)
-    await ProcessBufferAsync(buffer);
-```
-
-## Debugging and Monitoring
-
-### Detailed Logging
-
-```csharp
-// Enable comprehensive logging
-var service = new ChatGptService(apiKey, httpClient)
+catch (TaskCanceledException)
 {
-    DefaultPolicy = new FunctionCallingPolicy
-    {
-        EnableLogging = true
-    }
-};
-
-// Custom logging implementation
-service.WithFunction("logged_function", "Function with custom logging",
-    ("input", "Input data", true),
-    (string input) =>
-    {
-        var stopwatch = Stopwatch.StartNew();
-        Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] Starting function with: {input}");
-        
-        try
-        {
-            var result = ProcessInput(input);
-            Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] Completed in {stopwatch.ElapsedMilliseconds}ms");
-            return result;
-        }
-        catch (Exception ex)
-        {
-            Console.WriteLine($"[{DateTime.Now:HH:mm:ss}] Error: {ex.Message}");
-            throw;
-        }
-    });
-```
-
-### Function Call Metrics
-
-```csharp
-public class MetricsCollector
+    Console.WriteLine("Stream cancelled or timed out");
+}
+catch (AIServiceException ex)
 {
-    private readonly Dictionary<string, FunctionMetrics> _metrics = new();
-    
-    public class FunctionMetrics
-    {
-        public int CallCount { get; set; }
-        public long TotalMilliseconds { get; set; }
-        public int ErrorCount { get; set; }
-        public double AverageMs => CallCount > 0 ? TotalMilliseconds / CallCount : 0;
-    }
-    
-    public Func<string, string> WrapFunction(string name, Func<string, string> function)
-    {
-        return (input) =>
-        {
-            var sw = Stopwatch.StartNew();
-            try
-            {
-                var result = function(input);
-                RecordSuccess(name, sw.ElapsedMilliseconds);
-                return result;
-            }
-            catch
-            {
-                RecordError(name, sw.ElapsedMilliseconds);
-                throw;
-            }
-        };
-    }
-    
-    private void RecordSuccess(string name, long ms)
-    {
-        if (!_metrics.ContainsKey(name))
-            _metrics[name] = new FunctionMetrics();
-            
-        _metrics[name].CallCount++;
-        _metrics[name].TotalMilliseconds += ms;
-    }
-    
-    private void RecordError(string name, long ms)
-    {
-        if (!_metrics.ContainsKey(name))
-            _metrics[name] = new FunctionMetrics();
-            
-        _metrics[name].ErrorCount++;
-        _metrics[name].TotalMilliseconds += ms;
-    }
-    
-    public void PrintMetrics()
-    {
-        foreach (var kvp in _metrics)
-        {
-            var m = kvp.Value;
-            Console.WriteLine($"{kvp.Key}:");
-            Console.WriteLine($"  Calls: {m.CallCount}");
-            Console.WriteLine($"  Errors: {m.ErrorCount}");
-            Console.WriteLine($"  Avg Time: {m.AverageMs:F2}ms");
-        }
-    }
+    Console.WriteLine($"Service error: {ex.Message}");
 }
 ```
-
-### Testing Function Calls
-
-```csharp
-[TestClass]
-public class FunctionCallingTests
-{
-    private ChatGptService _service;
-    
-    [TestInitialize]
-    public void Setup()
-    {
-        _service = new ChatGptService(TestApiKey, new HttpClient())
-            .WithFunction("test_function", "Test function",
-                ("input", "Test input", true),
-                (string input) => $"Processed: {input}");
-    }
-    
-    [TestMethod]
-    public async Task TestFunctionIsCalled()
-    {
-        var response = await _service.GetCompletionAsync(
-            "Use test_function with input 'hello'"
-        );
-        
-        Assert.IsTrue(response.Contains("Processed: hello"));
-    }
-    
-    [TestMethod]
-    public async Task TestMultipleFunctionCalls()
-    {
-        _service.WithFunction("add", "Add numbers",
-            ("a", "First", true),
-            ("b", "Second", true),
-            (int a, int b) => $"{a + b}");
-            
-        var response = await _service.GetCompletionAsync(
-            "Calculate 5+3 and 10+7"
-        );
-        
-        Assert.IsTrue(response.Contains("8"));
-        Assert.IsTrue(response.Contains("17"));
-    }
-    
-    [TestMethod]
-    public async Task TestFunctionTimeout()
-    {
-        _service.DefaultPolicy = new FunctionCallingPolicy
-        {
-            TimeoutSeconds = 1
-        };
-        
-        _service.WithFunction("slow_function", "Slow function",
-            () => 
-            {
-                Thread.Sleep(2000);
-                return "Done";
-            });
-            
-        await Assert.ThrowsExceptionAsync<AIServiceException>(
-            () => _service.GetCompletionAsync("Call slow_function")
-        );
-    }
-}
-```
-
-## Tips and Best Practices
-
-### Function Design
-1. **Single Responsibility**: Each function should do one thing well
-2. **Clear Naming**: Use descriptive names that indicate what the function does
-3. **Error Messages**: Return helpful error messages the AI can understand
-4. **Idempotency**: Design functions to be safely called multiple times
-5. **Validation**: Validate inputs and provide clear feedback on invalid data
-
-### Performance
-1. **Use Appropriate Policies**: Fast for simple ops, Complex for multi-step
-2. **Cache Results**: Cache expensive operations when possible
-3. **Async Operations**: Use async for I/O bound operations
-4. **Batch Processing**: Process multiple items together when feasible
-5. **Monitor Metrics**: Track function execution times and success rates
-
-### Security
-1. **Input Validation**: Always validate and sanitize function inputs
-2. **Permission Checks**: Implement authorization for sensitive operations
-3. **Rate Limiting**: Prevent abuse with rate limits
-4. **Audit Logging**: Log all function executions for security audit
-5. **Sandboxing**: Run untrusted code in isolated environments
-
-### Debugging
-1. **Enable Logging**: Use `EnableLogging = true` during development
-2. **Test Incrementally**: Test functions individually before combining
-3. **Mock External Services**: Use mocks for testing external dependencies
-4. **Handle Errors Gracefully**: Provide fallback behavior for failures
-5. **Monitor Production**: Track function usage and errors in production
-
-## Next Steps
-
-- Review [[Basic Usage](https://claude.ai/chat/Basic-Usage.md)](./Basic-Usage.md) for fundamental features
-- Explore [[Complete Examples](https://claude.ai/chat/Examples.md)](./Examples.md) for real-world scenarios
-- Check [[API Reference](https://claude.ai/chat/API-Reference.md)](./API-Reference.md) for detailed documentation
-- Join our [[Community](https://github.com/AJ-comp/Mythosia)](https://github.com/AJ-comp/Mythosia) for support
