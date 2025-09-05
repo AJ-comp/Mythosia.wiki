@@ -3,7 +3,7 @@
 ### 🐛 Bug Fixes
 
 #### Function Calling Improvements
-- **Fixed Claude API function calling errors** - Resolved "unexpected tool_use_id" errors when using function calls with Claude models
+- **Fixed Claude API function calling errors** - "unexpected tool_use_id" errors when switching to Claude models after function calls from other providers (OpenAI, etc.)
 - **Unified ID system** - Implemented internal unified ID management for seamless function calling across different providers
 - **Cross-provider compatibility** - Function call history now persists correctly when switching between OpenAI and Claude models
 
