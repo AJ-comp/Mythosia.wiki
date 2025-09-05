@@ -1,18 +1,20 @@
-Release Notes - v3.0.2
-🐛 Bug Fixes
-Function Calling Improvements
+## Release Notes - v3.0.2
 
-Fixed Claude API function calling errors - Resolved "unexpected tool_use_id" errors when using function calls with Claude models
-Unified ID system - Implemented internal unified ID management for seamless function calling across different providers
-Cross-provider compatibility - Function call history now persists correctly when switching between OpenAI and Claude models
+### 🐛 Bug Fixes
 
-🔧 Technical Changes
+#### Function Calling Improvements
+- **Fixed Claude API function calling errors** - Resolved "unexpected tool_use_id" errors when using function calls with Claude models
+- **Unified ID system** - Implemented internal unified ID management for seamless function calling across different providers
+- **Cross-provider compatibility** - Function call history now persists correctly when switching between OpenAI and Claude models
 
-Added MessageMetadataKeys for standardized metadata handling
-Function messages no longer removed when switching models
-Improved provider-specific ID mapping (call_id for OpenAI, tool_use_id for Claude)
+### 🔧 Technical Changes
+- Added `MessageMetadataKeys` for standardized metadata handling
+- Function messages no longer removed when switching models
+- Improved provider-specific ID mapping (`call_id` for OpenAI, `tool_use_id` for Claude)
 
-✅ Compatibility
+### ✅ Compatibility
+- Fully backward compatible with v3.0.0 and v3.0.1
+- No breaking changes
 
-Fully backward compatible with v3.0.0 and v3.0.1
-No breaking changes
+---
+*This release focuses on stability improvements for function calling features introduced in v3.0.0*
