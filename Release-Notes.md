@@ -1,4 +1,6 @@
-## Release Notes - v3.0.3
+# Release Notes
+
+## v3.0.3 - Latest
 
 ### 🚨 Critical Bug Fixes
 
@@ -17,29 +19,29 @@
 ```csharp
 gptService.CopyFrom(claudeService);
 gptService.SwitchModel("gpt-4o");  // Required extra step
-After (v3.0.3):
-csharpgptService.CopyFrom(claudeService);  // Model automatically preserved
-🔧 Technical Details
+```
 
-Added content validation in ExtractFunctionCallWithMetadata to ensure Claude assistant messages always have non-empty content
-Enhanced Message.Clone() to properly copy all message metadata including function call information
-Improved CopyFrom to maintain target service model configuration automatically
+#### After (v3.0.3):
+```csharp
+gptService.CopyFrom(claudeService);  // Model automatically preserved
+```
 
-📋 Known Limitations
+### 🔧 Technical Details
+- Added content validation in `ExtractFunctionCallWithMetadata` to ensure Claude assistant messages always have non-empty content
+- Enhanced `Message.Clone()` to properly copy all message metadata including function call information
+- Improved `CopyFrom` to maintain target service model configuration automatically
 
-Array parameters in function definitions have limited support - full array parameter support with proper items schema planned for next release
+### 📋 Known Limitations
+- Array parameters in function definitions have limited support - full array parameter support with proper `items` schema planned for next release
 
-✅ Compatibility
+### ✅ Compatibility
+- Fully backward compatible with v3.0.x
+- Recommended immediate upgrade from v3.0.2 to resolve Claude function calling issues
+- No breaking changes
 
-Fully backward compatible with v3.0.x
-Recommended immediate upgrade from v3.0.2 to resolve Claude function calling issues
-No breaking changes
+---
 
-
-This hotfix release addresses critical issues with Claude function calling and improves the developer experience for cross-model conversation transfers. We strongly recommend all v3.0.2 users upgrade immediately.
-
-
-## Release Notes - v3.0.2
+## v3.0.2
 
 ### 🐛 Bug Fixes
 #### Function Calling Improvements
@@ -61,8 +63,7 @@ var claudeService = new ClaudeService(apiKey1, httpClient);
 
 var gptService = new ChatGptService(apiKey2, httpClient);
 gptService.CopyFrom(claudeService);  // Transfer entire conversation
-// Model switching is required after CopyFrom
-gptService.SwitchModel("gpt-4o");
+gptService.SwitchModel("gpt-4o");  // Required in v3.0.2
 
 // Continue conversation with GPT using Claude's history
 ```
@@ -78,4 +79,5 @@ gptService.SwitchModel("gpt-4o");
 - No breaking changes
 
 ---
-*This release focuses on stability improvements for function calling features introduced in v3.0.0 and adds powerful cross-model conversation transfer capabilities*
+
+*Latest version (v3.0.3) includes critical fixes for Claude function calling. We strongly recommend upgrading from v3.0.2.*
