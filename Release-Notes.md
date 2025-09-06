@@ -20,6 +20,9 @@ var claudeService = new ClaudeService(apiKey1, httpClient);
 
 var gptService = new ChatGptService(apiKey2, httpClient);
 gptService.CopyFrom(claudeService);  // Transfer entire conversation
+// Model switching is required after CopyFrom
+gptService.SwitchModel("gpt-4o");
+
 // Continue conversation with GPT using Claude's history
 ```
 
