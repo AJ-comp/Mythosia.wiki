@@ -7,6 +7,22 @@
 - **Unified ID system** - Implemented internal unified ID management for seamless function calling across different providers
 - **Cross-provider compatibility** - Function call history now persists correctly when switching between OpenAI and Claude models
 
+### ✨ New Features
+#### Cross-Model Conversation Transfer
+- **Added `CopyFrom` method** - Transfer entire conversation history between different AI service instances
+- **Cross-provider migration** - Seamlessly migrate conversations from one AI provider to another (e.g., Claude to GPT, Gemini to DeepSeek)
+- **Context preservation** - Maintains full chat history, system messages, and settings when switching between different AI models
+
+#### Usage Example
+```csharp
+// Transfer conversation from Claude to GPT
+var claudeService = new ClaudeService(apiKey1, httpClient);
+// ... have conversation with Claude ...
+
+var gptService = new ChatGptService(apiKey2, httpClient);
+gptService.CopyFrom(claudeService);  // Transfer entire conversation
+// Continue conversation with GPT using Claude's history
+
 ### 🔧 Technical Changes
 - Added `MessageMetadataKeys` for standardized metadata handling
 - Function messages no longer removed when switching models
