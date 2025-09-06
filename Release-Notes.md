@@ -1,3 +1,44 @@
+## Release Notes - v3.0.3
+
+### 🚨 Critical Bug Fixes
+
+#### Claude Function Calling Fix
+- **Fixed "non-empty content" error** - Resolved critical issue where Claude API would reject messages with empty content during function calling sequences
+- **Claude API compatibility** - Added proper handling for tool_use responses that don't include text content, ensuring all assistant messages have valid content
+- **Message cloning fix** - Fixed `Message.Clone()` not properly copying metadata, which could cause function call information to be lost during conversation transfers
+
+### ✨ Improvements
+
+#### Enhanced CopyFrom Method
+- **Automatic model preservation** - `CopyFrom` now automatically preserves the target service's model, eliminating the need to call `SwitchModel` afterwards
+- **Simplified usage** - Model switching is now handled internally, making cross-provider transfers more intuitive
+
+#### Before (v3.0.2):
+```csharp
+gptService.CopyFrom(claudeService);
+gptService.SwitchModel("gpt-4o");  // Required extra step
+After (v3.0.3):
+csharpgptService.CopyFrom(claudeService);  // Model automatically preserved
+🔧 Technical Details
+
+Added content validation in ExtractFunctionCallWithMetadata to ensure Claude assistant messages always have non-empty content
+Enhanced Message.Clone() to properly copy all message metadata including function call information
+Improved CopyFrom to maintain target service model configuration automatically
+
+📋 Known Limitations
+
+Array parameters in function definitions have limited support - full array parameter support with proper items schema planned for next release
+
+✅ Compatibility
+
+Fully backward compatible with v3.0.x
+Recommended immediate upgrade from v3.0.2 to resolve Claude function calling issues
+No breaking changes
+
+
+This hotfix release addresses critical issues with Claude function calling and improves the developer experience for cross-model conversation transfers. We strongly recommend all v3.0.2 users upgrade immediately.
+
+
 ## Release Notes - v3.0.2
 
 ### 🐛 Bug Fixes
