@@ -13,6 +13,7 @@
 - **Context preservation** - Maintains full chat history, system messages, and settings when switching between different AI models
 
 #### Usage Example
+```csharp
 // Transfer conversation from Claude to GPT
 var claudeService = new ClaudeService(apiKey1, httpClient);
 // ... have conversation with Claude ...
@@ -20,6 +21,7 @@ var claudeService = new ClaudeService(apiKey1, httpClient);
 var gptService = new ChatGptService(apiKey2, httpClient);
 gptService.CopyFrom(claudeService);  // Transfer entire conversation
 // Continue conversation with GPT using Claude's history
+```
 
 ### 🔧 Technical Changes
 - Added `MessageMetadataKeys` for standardized metadata handling
