@@ -1,6 +1,147 @@
-# Advanced Features (v3.0.0)
+# Advanced Features (v3.0.0 ~ v3.1.0)
 
-This page covers the advanced features introduced in Mythosia.AI v3.0.0, including Function Calling, Enhanced Streaming, and Policy System.
+This page covers the advanced features introduced in Mythosia.AI v3.0.0, including Function Calling, Enhanced Streaming, and Policy System, as well as GPT-5 Reasoning support added in v3.1.0.
+
+## GPT-5 Reasoning Support (New in v3.1.0)
+
+GPT-5 models include a built-in reasoning engine that "thinks" before responding. Mythosia.AI v3.1.0 provides full support for streaming and extracting this reasoning data.
+
+### Supported Models
+
+| Model | Status | Notes |
+|-------|--------|-------|
+| **gpt-5** | ✅ Full Support | Reasoning + streaming + function calling |
+| **gpt-5-mini** | ✅ Full Support | Lightweight reasoning model |
+| **gpt-5-nano** | ✅ Full Support | Fastest GPT-5 variant |
+| **gpt-5-pro** | ⚠️ Experimental | Known issues with some responses |
+
+### Reasoning Streaming
+
+Stream GPT-5 reasoning data in real-time alongside text content:
+
+```csharp
+var options = new StreamOptions().WithReasoning().WithMetadata();
+
+await foreach (var content in service.StreamAsync("Solve step by step: 15 * 17", options))
+{
+    switch (content.Type)
+    {
+        case StreamingContentType.Reasoning:
+            // Reasoning chunks arrive before text
+            Console.Write($"[Thinking] {content.Content}");
+            break;
+
+        case StreamingContentType.Text:
+            Console.Write(content.Content);
+            break;
+
+        case StreamingContentType.Completion:
+            if (content.Metadata != null)
+            {
+                Console.WriteLine($"\nModel: {content.Metadata["model"]}");
+                Console.WriteLine($"Total length: {content.Metadata["total_length"]}");
+                if (content.Metadata.TryGetValue("usage", out var usage))
+                    Console.WriteLine($"Usage: {usage}");
+            }
+            break;
+    }
+}
+```
+
+### Non-Streaming Reasoning (LastReasoningSummary)
+
+For non-streaming requests, access the reasoning summary via the `LastReasoningSummary` property:
+
+```csharp
+var gptService = (ChatGptService)service;
+
+// Configure reasoning effort
+gptService.WithGpt5Parameters(reasoningEffort: "high");
+
+var response = await gptService.GetCompletionAsync("What is 15 * 17?");
+
+Console.WriteLine($"Answer: {response}");
+Console.WriteLine($"Reasoning: {gptService.LastReasoningSummary ?? "(none)"}");
+```
+
+> **Note**: `LastReasoningSummary` is automatically populated when the API returns a `reasoning` output item. The `reasoning.summary = "auto"` setting is configured automatically for GPT-5 models.
+
+### GPT-5 Parameters
+
+#### Reasoning Effort
+
+Control how much "thinking" GPT-5 does before responding:
+
+```csharp
+var gptService = (ChatGptService)service;
+
+// Minimal reasoning - fastest, least detailed
+gptService.WithGpt5Parameters(reasoningEffort: "minimal");
+
+// Low reasoning
+gptService.WithGpt5Parameters(reasoningEffort: "low");
+
+// Medium reasoning (default)
+gptService.WithGpt5Parameters(reasoningEffort: "medium");
+
+// High reasoning - slowest, most detailed
+gptService.WithGpt5Parameters(reasoningEffort: "high");
+```
+
+#### max_output_tokens Minimum (4096)
+
+GPT-5 reasoning tokens consume the `max_output_tokens` budget. If the budget is too small, reasoning may exhaust all tokens before generating any text output. Mythosia.AI automatically enforces a minimum floor of **4096** tokens:
+
+```csharp
+// This will be automatically raised to 4096 with a logged warning
+service.WithMaxTokens(500);
+
+// Recommended: use a larger value for reasoning-heavy tasks
+service.WithMaxTokens(8192);
+```
+
+If reasoning still exhausts the entire budget, the library returns a descriptive warning message instead of an empty string.
+
+### Combining Reasoning with Function Calling
+
+Reasoning works seamlessly with function calling:
+
+```csharp
+var gptService = (ChatGptService)service;
+gptService.WithGpt5Parameters(reasoningEffort: "medium");
+
+gptService.WithFunction(
+    "calculate",
+    "Performs calculation",
+    ("expression", "Math expression", true),
+    (string expression) => $"Result: {EvaluateExpression(expression)}"
+);
+
+// GPT-5 will reason about the problem, then call functions as needed
+var options = new StreamOptions()
+    .WithReasoning()
+    .WithMetadata()
+    .WithFunctionCalls(true);
+
+await foreach (var content in gptService.StreamAsync(
+    "Calculate the compound interest on $10,000 at 5% for 10 years", options))
+{
+    switch (content.Type)
+    {
+        case StreamingContentType.Reasoning:
+            Console.ForegroundColor = ConsoleColor.DarkGray;
+            Console.Write(content.Content);
+            Console.ResetColor();
+            break;
+        case StreamingContentType.FunctionCall:
+            Console.WriteLine($"\n[Calling: {content.Metadata?["function_name"]}]");
+            break;
+        case StreamingContentType.Text:
+            Console.Write(content.Content);
+            break;
+    }
+}
+```
 
 ## Function Calling
 
@@ -394,6 +535,7 @@ var customOptions = new StreamOptions()
     .WithMetadata(true)        // Include metadata
     .WithFunctionCalls(true)   // Include function call info
     .WithTokenInfo(true)       // Include token counts
+    .WithReasoning()           // Include reasoning data (v3.1.0)
     .AsTextOnly(false);        // Include all types
 
 // Or create directly
@@ -402,6 +544,7 @@ var options = new StreamOptions
     IncludeMetadata = true,
     IncludeFunctionCalls = true,
     IncludeTokenInfo = false,
+    IncludeReasoning = true,   // New in v3.1.0
     TextOnly = false
 };
 ```
@@ -423,7 +566,8 @@ public enum StreamingContentType
     FunctionResult, // Function execution result
     Status,         // Status message (e.g., finish_reason)
     Error,          // Error occurred
-    Completion      // Stream completed
+    Completion,     // Stream completed
+    Reasoning       // GPT-5 reasoning data (v3.1.0)
 }
 ```
 
@@ -451,6 +595,13 @@ await foreach (var content in service.StreamAsync(message, options))
                 if (content.Metadata.TryGetValue("model", out var model))
                     stats.Model = model.ToString();
             }
+            break;
+            
+        case StreamingContentType.Reasoning:
+            stats.ReasoningChunks++;
+            Console.ForegroundColor = ConsoleColor.DarkGray;
+            Console.Write(content.Content);
+            Console.ResetColor();
             break;
             
         case StreamingContentType.FunctionCall:
@@ -510,6 +661,10 @@ await foreach (var content in service.StreamAsync(message, StreamOptions.FullOpt
             
         if (content.Metadata.TryGetValue("finish_reason", out var reason))
             Console.WriteLine($"Finish: {reason}");
+
+        // New in v3.1.0 - usage info from Completion events
+        if (content.Metadata.TryGetValue("usage", out var usage))
+            Console.WriteLine($"Usage: {usage}");
     }
 }
 ```
@@ -876,12 +1031,19 @@ await foreach (var chunk in aiService.StreamAsync(
    - Use `TextOnlyOptions` when metadata isn't needed
    - Use `WithFunctions` for real-time function feedback
    - Use `FullOptions` only when debugging or analyzing
+   - Use `WithReasoning()` only when you need to display GPT-5 reasoning data
 
 3. **Function Optimization**:
    - Keep functions focused on single responsibilities
    - Use async functions for I/O operations
    - Implement caching where appropriate
    - Consider rate limiting for external API calls
+
+4. **GPT-5 Optimization** (v3.1.0):
+   - Use `reasoningEffort: "minimal"` or `"low"` for simple tasks to reduce latency
+   - Use `reasoningEffort: "high"` only for complex problems
+   - Set adequate `max_output_tokens` (minimum 4096 enforced automatically)
+   - Monitor `LastReasoningSummary` for debugging
 
 ### Security Considerations
 
@@ -919,6 +1081,14 @@ service.WithFunction(
 );
 ```
 
+4. **Debug Reasoning** (v3.1.0):
+```csharp
+var gptService = (ChatGptService)service;
+var response = await gptService.GetCompletionAsync("Complex question");
+Console.WriteLine($"[Reasoning] {gptService.LastReasoningSummary}");
+Console.WriteLine($"[Answer] {response}");
+```
+
 ## Troubleshooting
 
 ### Common Issues
@@ -943,6 +1113,16 @@ service.WithFunction(
 - Check StreamOptions configuration
 - Verify network stability for long streams
 - Monitor memory usage with large responses
+
+**GPT-5 reasoning exhausts output tokens** (v3.1.0):
+- Increase `max_output_tokens` (minimum 4096 enforced automatically)
+- Use lower `reasoningEffort` for simple tasks
+- Check for `status=incomplete` in response warnings
+
+**Empty response from GPT-5** (v3.1.0):
+- Library automatically detects reasoning-only output and returns a descriptive warning
+- Increase `max_output_tokens` to give room for both reasoning and text output
+- Consider using `reasoningEffort: "low"` to reduce reasoning token usage
 
 ### Error Handling
 
