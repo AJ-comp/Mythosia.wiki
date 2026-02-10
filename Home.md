@@ -488,7 +488,7 @@ var description = await AIService.QuickAskWithImageAsync(
 |---------|------|--------|-------|-----------|------------|-----------|
 | **OpenAI GPT-4o** | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
 | **OpenAI GPT-4o-mini** | ✅ | ❌ | ✅ | ✅ | ❌ | ✅ |
-| **OpenAI GPT-5** | ✅ | ✅ | ✅ | ✅ | ❌ | ⚠️ Limited* |
+| **OpenAI GPT-5** | ✅ | ✅ | ✅ | ✅ | ❌ | ✅ |
 | **Claude 3/4** | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
 | **Gemini 2.5** | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
 | **Gemini 1.5** | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
