@@ -1,23 +1,26 @@
-# Advanced Features (v3.0.0 ~ v3.1.0)
+# Advanced Features (v3.0.0 ~ v3.2.0)
 
-This page covers the advanced features introduced in Mythosia.AI v3.0.0, including Function Calling, Enhanced Streaming, and Policy System, as well as GPT-5 Reasoning support added in v3.1.0.
+This page covers the advanced features introduced in Mythosia.AI, including Function Calling, Enhanced Streaming, Policy System, GPT-5 Reasoning support, and GPT-5.1/5.2 model configuration.
 
-## GPT-5 Reasoning Support (New in v3.1.0)
+## GPT-5 Family Reasoning Support
 
-GPT-5 models include a built-in reasoning engine that "thinks" before responding. Mythosia.AI v3.1.0 provides full support for streaming and extracting this reasoning data.
+GPT-5 family models include a built-in reasoning engine that "thinks" before responding. Mythosia.AI provides full support for streaming and extracting this reasoning data across all GPT-5 variants.
 
 ### Supported Models
 
-| Model | Status | Notes |
-|-------|--------|-------|
-| **gpt-5** | ✅ Full Support | Reasoning + streaming + function calling |
-| **gpt-5-mini** | ✅ Full Support | Lightweight reasoning model |
-| **gpt-5-nano** | ✅ Full Support | Fastest GPT-5 variant |
-| **gpt-5-pro** | ⚠️ Experimental | Known issues with some responses |
+| Model | Status | Reasoning Effort | Verbosity | Notes |
+|-------|--------|-----------------|-----------|-------|
+| **gpt-5** | ✅ Full Support | minimal/low/medium/high | - | Reasoning + streaming + function calling |
+| **gpt-5-mini** | ✅ Full Support | minimal/low/medium/high | - | Lightweight reasoning model |
+| **gpt-5-nano** | ✅ Full Support | minimal/low/medium/high | - | Fastest GPT-5 variant |
+| **gpt-5-pro** | ⏸️ Suspended | - | - | Temporarily suspended |
+| **gpt-5.1** | ✅ Full Support | none/low/medium/high | low/medium/high | Reasoning with verbosity control |
+| **gpt-5.2** | ✅ Full Support | none/low/medium/high/xhigh | low/medium/high | Best for complex, coding, agentic tasks |
+| **gpt-5.2-pro** | ✅ Full Support | medium/high/xhigh | low/medium/high | High-compute model for tough problems |
 
 ### Reasoning Streaming
 
-Stream GPT-5 reasoning data in real-time alongside text content:
+Stream GPT-5 family reasoning data in real-time alongside text content:
 
 ```csharp
 var options = new StreamOptions().WithReasoning().WithMetadata();
@@ -64,13 +67,13 @@ Console.WriteLine($"Answer: {response}");
 Console.WriteLine($"Reasoning: {gptService.LastReasoningSummary ?? "(none)"}");
 ```
 
-> **Note**: `LastReasoningSummary` is automatically populated when the API returns a `reasoning` output item. The `reasoning.summary = "auto"` setting is configured automatically for GPT-5 models.
+> **Note**: `LastReasoningSummary` is automatically populated when the API returns a `reasoning` output item. The reasoning summary setting is configured automatically for GPT-5 family models.
 
 ### GPT-5 Parameters
 
-#### Reasoning Effort
+#### GPT-5 (Base)
 
-Control how much "thinking" GPT-5 does before responding:
+Control reasoning effort and reasoning summary for GPT-5 base models:
 
 ```csharp
 var gptService = (ChatGptService)service;
@@ -78,19 +81,84 @@ var gptService = (ChatGptService)service;
 // Minimal reasoning - fastest, least detailed
 gptService.WithGpt5Parameters(reasoningEffort: "minimal");
 
-// Low reasoning
-gptService.WithGpt5Parameters(reasoningEffort: "low");
-
 // Medium reasoning (default)
 gptService.WithGpt5Parameters(reasoningEffort: "medium");
 
 // High reasoning - slowest, most detailed
 gptService.WithGpt5Parameters(reasoningEffort: "high");
+
+// With reasoning summary control
+gptService.WithGpt5Parameters(reasoningEffort: "medium", reasoningSummary: "concise");
+gptService.WithGpt5Parameters(reasoningEffort: "high", reasoningSummary: "detailed");
+
+// Disable reasoning summary
+gptService.WithGpt5Parameters(reasoningEffort: "medium", reasoningSummary: null);
 ```
+
+#### GPT-5.1 (New in v3.2.0)
+
+GPT-5.1 adds text verbosity control alongside reasoning effort:
+
+```csharp
+var gptService = (ChatGptService)service;
+
+// Default: no reasoning, medium verbosity
+gptService.WithGpt5_1Parameters();
+
+// Low reasoning with concise output
+gptService.WithGpt5_1Parameters(reasoningEffort: "low", verbosity: "low");
+
+// High reasoning with verbose output
+gptService.WithGpt5_1Parameters(reasoningEffort: "high", verbosity: "high");
+
+// Full configuration with reasoning summary
+gptService.WithGpt5_1Parameters(
+    reasoningEffort: "medium",
+    verbosity: "low",
+    reasoningSummary: "concise"
+);
+```
+
+**GPT-5.1 Parameters:**
+| Parameter | Values | Default | Description |
+|-----------|--------|---------|-------------|
+| `reasoningEffort` | none, low, medium, high | none | How much "thinking" before responding |
+| `verbosity` | low, medium, high | medium | Text output detail level |
+| `reasoningSummary` | auto, concise, detailed, null | auto | Reasoning summary mode (null to disable) |
+
+#### GPT-5.2 (New in v3.2.0)
+
+GPT-5.2 is the most capable model, supporting `xhigh` reasoning effort:
+
+```csharp
+var gptService = (ChatGptService)service;
+
+// Default: no reasoning, medium verbosity
+gptService.WithGpt5_2Parameters();
+
+// Maximum reasoning for complex problems
+gptService.WithGpt5_2Parameters(reasoningEffort: "xhigh", verbosity: "high");
+
+// Balanced configuration
+gptService.WithGpt5_2Parameters(
+    reasoningEffort: "high",
+    verbosity: "medium",
+    reasoningSummary: "detailed"
+);
+```
+
+**GPT-5.2 Parameters:**
+| Parameter | Values | Default | Description |
+|-----------|--------|---------|-------------|
+| `reasoningEffort` | none, low, medium, high, xhigh | none (Pro: medium) | How much "thinking" before responding |
+| `verbosity` | low, medium, high | medium | Text output detail level |
+| `reasoningSummary` | auto, concise, detailed, null | auto | Reasoning summary mode (null to disable) |
+
+> **Note**: GPT-5.2 Pro automatically defaults to `medium` reasoning effort. Regular GPT-5.2 defaults to `none`.
 
 #### max_output_tokens Minimum (4096)
 
-GPT-5 reasoning tokens consume the `max_output_tokens` budget. If the budget is too small, reasoning may exhaust all tokens before generating any text output. Mythosia.AI automatically enforces a minimum floor of **4096** tokens:
+GPT-5 family reasoning tokens consume the `max_output_tokens` budget. If the budget is too small, reasoning may exhaust all tokens before generating any text output. Mythosia.AI automatically enforces a minimum floor of **4096** tokens:
 
 ```csharp
 // This will be automatically raised to 4096 with a logged warning
@@ -108,7 +176,7 @@ Reasoning works seamlessly with function calling:
 
 ```csharp
 var gptService = (ChatGptService)service;
-gptService.WithGpt5Parameters(reasoningEffort: "medium");
+gptService.WithGpt5_2Parameters(reasoningEffort: "high");
 
 gptService.WithFunction(
     "calculate",
@@ -117,7 +185,7 @@ gptService.WithFunction(
     (string expression) => $"Result: {EvaluateExpression(expression)}"
 );
 
-// GPT-5 will reason about the problem, then call functions as needed
+// GPT-5.2 will reason about the problem, then call functions as needed
 var options = new StreamOptions()
     .WithReasoning()
     .WithMetadata()
@@ -535,7 +603,7 @@ var customOptions = new StreamOptions()
     .WithMetadata(true)        // Include metadata
     .WithFunctionCalls(true)   // Include function call info
     .WithTokenInfo(true)       // Include token counts
-    .WithReasoning()           // Include reasoning data (v3.1.0)
+    .WithReasoning()           // Include reasoning data
     .AsTextOnly(false);        // Include all types
 
 // Or create directly
@@ -544,7 +612,7 @@ var options = new StreamOptions
     IncludeMetadata = true,
     IncludeFunctionCalls = true,
     IncludeTokenInfo = false,
-    IncludeReasoning = true,   // New in v3.1.0
+    IncludeReasoning = true,
     TextOnly = false
 };
 ```
@@ -567,7 +635,7 @@ public enum StreamingContentType
     Status,         // Status message (e.g., finish_reason)
     Error,          // Error occurred
     Completion,     // Stream completed
-    Reasoning       // GPT-5 reasoning data (v3.1.0)
+    Reasoning       // GPT-5 family reasoning data
 }
 ```
 
@@ -662,7 +730,7 @@ await foreach (var content in service.StreamAsync(message, StreamOptions.FullOpt
         if (content.Metadata.TryGetValue("finish_reason", out var reason))
             Console.WriteLine($"Finish: {reason}");
 
-        // New in v3.1.0 - usage info from Completion events
+        // Usage info from Completion events
         if (content.Metadata.TryGetValue("usage", out var usage))
             Console.WriteLine($"Usage: {usage}");
     }
@@ -808,7 +876,6 @@ public class MultiToolAssistant
             {
                 try
                 {
-                    // Use a math expression evaluator library
                     var result = EvaluateExpression(expression);
                     return $"Result: {result}";
                 }
@@ -1031,7 +1098,7 @@ await foreach (var chunk in aiService.StreamAsync(
    - Use `TextOnlyOptions` when metadata isn't needed
    - Use `WithFunctions` for real-time function feedback
    - Use `FullOptions` only when debugging or analyzing
-   - Use `WithReasoning()` only when you need to display GPT-5 reasoning data
+   - Use `WithReasoning()` only when you need to display GPT-5 family reasoning data
 
 3. **Function Optimization**:
    - Keep functions focused on single responsibilities
@@ -1039,10 +1106,11 @@ await foreach (var chunk in aiService.StreamAsync(
    - Implement caching where appropriate
    - Consider rate limiting for external API calls
 
-4. **GPT-5 Optimization** (v3.1.0):
-   - Use `reasoningEffort: "minimal"` or `"low"` for simple tasks to reduce latency
-   - Use `reasoningEffort: "high"` only for complex problems
+4. **GPT-5 Family Optimization**:
+   - Use `reasoningEffort: "none"` or `"low"` for simple tasks to reduce latency
+   - Use `reasoningEffort: "high"` or `"xhigh"` (GPT-5.2) only for complex problems
    - Set adequate `max_output_tokens` (minimum 4096 enforced automatically)
+   - Use `verbosity: "low"` (GPT-5.1/5.2) for concise responses
    - Monitor `LastReasoningSummary` for debugging
 
 ### Security Considerations
@@ -1056,11 +1124,13 @@ await foreach (var chunk in aiService.StreamAsync(
 ### Debugging
 
 1. **Enable Logging**:
+
 ```csharp
 service.DefaultPolicy.EnableLogging = true;
 ```
 
 2. **Monitor Execution**:
+
 ```csharp
 await foreach (var content in service.StreamAsync(message, StreamOptions.FullOptions))
 {
@@ -1069,6 +1139,7 @@ await foreach (var content in service.StreamAsync(message, StreamOptions.FullOpt
 ```
 
 3. **Track Function Calls**:
+
 ```csharp
 service.WithFunction(
     "debug_function",
@@ -1081,9 +1152,13 @@ service.WithFunction(
 );
 ```
 
-4. **Debug Reasoning** (v3.1.0):
+4. **Debug Reasoning**:
+
 ```csharp
 var gptService = (ChatGptService)service;
+
+// GPT-5.2 with detailed reasoning summary
+gptService.WithGpt5_2Parameters(reasoningEffort: "high", reasoningSummary: "detailed");
 var response = await gptService.GetCompletionAsync("Complex question");
 Console.WriteLine($"[Reasoning] {gptService.LastReasoningSummary}");
 Console.WriteLine($"[Answer] {response}");
@@ -1114,15 +1189,20 @@ Console.WriteLine($"[Answer] {response}");
 - Verify network stability for long streams
 - Monitor memory usage with large responses
 
-**GPT-5 reasoning exhausts output tokens** (v3.1.0):
+**GPT-5 family reasoning exhausts output tokens:**
 - Increase `max_output_tokens` (minimum 4096 enforced automatically)
 - Use lower `reasoningEffort` for simple tasks
 - Check for `status=incomplete` in response warnings
 
-**Empty response from GPT-5** (v3.1.0):
+**Empty response from GPT-5 family:**
 - Library automatically detects reasoning-only output and returns a descriptive warning
 - Increase `max_output_tokens` to give room for both reasoning and text output
-- Consider using `reasoningEffort: "low"` to reduce reasoning token usage
+- Consider using `reasoningEffort: "low"` or `"none"` to reduce reasoning token usage
+
+**GPT-5.1/5.2 verbosity not taking effect:**
+- Ensure you're using `WithGpt5_1Parameters()` or `WithGpt5_2Parameters()` (not `WithGpt5Parameters()`)
+- Verify the model is actually a GPT-5.1 or GPT-5.2 variant
+- Check that `verbosity` value is valid: `low`, `medium`, or `high`
 
 ### Error Handling
 
